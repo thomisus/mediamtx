@@ -18,11 +18,9 @@ func TestConfigPathsList(t *testing.T) {
 	cnf := tempConf(t, "api: yes\n"+
 		"paths:\n"+
 		"  path1:\n"+
-		"    readUser: myuser1\n"+
-		"    readPass: mypass1\n"+
+		"    record: yes\n"+
 		"  path2:\n"+
-		"    readUser: myuser2\n"+
-		"    readPass: mypass2\n")
+		"    record: no\n")
 
 	a := api.API{
 		Address:      "localhost:9997",
@@ -52,11 +50,9 @@ func TestConfigPathsList(t *testing.T) {
 	require.Equal(t, 2, out.ItemCount)
 	require.Equal(t, 1, out.PageCount)
 	require.Equal(t, "path1", out.Items[0]["name"])
-	require.Equal(t, "myuser1", out.Items[0]["readUser"])
-	require.Equal(t, "<redacted>", out.Items[0]["readPass"])
+	require.Equal(t, true, out.Items[0]["record"])
 	require.Equal(t, "path2", out.Items[1]["name"])
-	require.Equal(t, "myuser2", out.Items[1]["readUser"])
-	require.Equal(t, "<redacted>", out.Items[1]["readPass"])
+	require.Equal(t, false, out.Items[1]["record"])
 }
 
 func TestConfigPathsListSearch(t *testing.T) {
@@ -99,8 +95,7 @@ func TestConfigPathsGet(t *testing.T) {
 	cnf := tempConf(t, "api: yes\n"+
 		"paths:\n"+
 		"  my/path:\n"+
-		"    readUser: myuser\n"+
-		"    readPass: mypass\n")
+		"    record: yes\n")
 
 	a := api.API{
 		Address:      "localhost:9997",
@@ -120,8 +115,7 @@ func TestConfigPathsGet(t *testing.T) {
 	var out map[string]any
 	httpRequest(t, hc, http.MethodGet, "http://localhost:9997/v3/config/paths/get/my/path", nil, &out)
 	require.Equal(t, "my/path", out["name"])
-	require.Equal(t, "myuser", out["readUser"])
-	require.Equal(t, "<redacted>", out["readPass"])
+	require.Equal(t, true, out["record"])
 }
 
 func TestConfigPathsAdd(t *testing.T) {

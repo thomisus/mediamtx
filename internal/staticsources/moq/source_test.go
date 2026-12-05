@@ -313,24 +313,23 @@ func (s *testMoqServer) writeSubGroup(c *conn.Conn, trackName string, trackAlias
 	}
 	defer uni.Close() //nolint:errcheck
 
-	sg := &subgroup.SubGroup{
-		Header: subgroup.Header{
-			IsFirstObject: true,
-			TrackAlias:    trackAlias,
-			GroupID:       0,
-		},
-		Objects: []subgroup.Object{{
-			Payload: payload,
-		}},
+	h := subgroup.Header{
+		IsFirstObject: true,
+		TrackAlias:    trackAlias,
+		GroupID:       0,
 	}
+
+	objs := subgroup.Objects{{
+		Payload: payload,
+	}}
 
 	if trackName != "catalog" {
 		ts := property.Timestamp(0)
-		sg.Header.HasProperties = true
-		sg.Objects[0].Properties = property.Properties{&ts}
+		h.HasProperties = true
+		objs[0].Properties = property.Properties{&ts}
 	}
 
-	return uni.WriteSubGroup(sg)
+	return uni.WriteSubGroup(h, objs)
 }
 
 func (s *testMoqServer) Close() {
@@ -442,6 +441,8 @@ func TestSource(t *testing.T) {
 				resolved += "?key=value"
 			}
 
+			reloadConf := make(chan *conf.Path)
+
 			sourceErr := make(chan error, 1)
 			go func() {
 				sourceErr <- so.Run(defs.StaticSourceRunParams{
@@ -451,7 +452,7 @@ func TestSource(t *testing.T) {
 						MoQTransport:      ca.transport,
 						SourceFingerprint: server.fingerprint,
 					},
-					ReloadConf: make(chan *conf.Path),
+					ReloadConf: reloadConf,
 				})
 			}()
 
@@ -471,6 +472,16 @@ func TestSource(t *testing.T) {
 
 			case <-ctx.Done():
 				t.Fatal("timeout waiting for unit")
+			}
+
+			// the source must be listening on ReloadConf
+			// and must not exit when the configuration is reloaded
+			reloadConf <- nil
+
+			select {
+			case err := <-sourceErr:
+				t.Fatalf("source exited after a configuration reload: %v", err)
+			case <-time.After(500 * time.Millisecond):
 			}
 
 			cancel()
